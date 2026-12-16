@@ -376,8 +376,8 @@
       persistCache();
       setSyncStatus('online', 'Google 試算表已同步 · ' + formatTime(state.updatedAt));
       document.getElementById('loadingBox').classList.add('hidden');
-      switchTab(state.activeTab);
       renderAll();
+      switchTab(state.activeTab);
       if (!silent) showToast('已同步最新資料（' + state.roads.length + ' 路段 / ' + state.shifts.length + ' 班別）', 'success');
     } catch (err) {
       document.getElementById('loadingBox').classList.add('hidden');
@@ -385,8 +385,8 @@
       document.getElementById('errorBarText').textContent = '無法連線 Google 試算表：' + (err.message || err);
       document.getElementById('errorBar').classList.remove('hidden');
       if (state.roads.length > 0) {
-        switchTab(state.activeTab);
         renderAll();
+        switchTab(state.activeTab);
       }
     }
   }
@@ -743,16 +743,18 @@
     }
 
     grid.innerHTML = list.map(function (s) {
-      const multiArea = s.areasSummary.length > 1;
-      const headerAreaChip = s.areasSummary.length === 1
-        ? '<span class="header-chip">📍 ' + escapeHtml(s.areasSummary[0]) + '</span>'
+      const items = Array.isArray(s.parsedItems) ? s.parsedItems : [];
+      const areas = Array.isArray(s.areasSummary) ? s.areasSummary : [];
+      const multiArea = areas.length > 1;
+      const headerAreaChip = areas.length === 1
+        ? '<span class="header-chip">📍 ' + escapeHtml(areas[0]) + '</span>'
         : '';
 
       const handoverHtml = s.note
         ? '<div class="shift-handover">📌 ' + escapeHtml(s.note) + '</div>'
         : '';
 
-      const stopsHtml = s.parsedItems.map(function (item) {
+      const stopsHtml = items.map(function (item) {
         const isHl = state.highlightRoadName && normalizeText(item.cleanName) === normalizeText(state.highlightRoadName);
         const noteTag = item.note ? '<span class="inline-note">' + escapeHtml(item.note) + '</span>' : '';
 
@@ -804,7 +806,7 @@
           '<div class="shift-card-header">' +
             '<div class="shift-card-title-group">' +
               '<h3>' + escapeHtml(s.name) + '</h3>' +
-              '<span class="header-chip">' + s.parsedItems.length + ' 路段</span>' +
+              '<span class="header-chip">' + items.length + ' 路段</span>' +
               headerAreaChip +
             '</div>' +
             '<span class="day-badge ' + dayClass(s.dayType) + '">' + escapeHtml(s.dayType) + '</span>' +
