@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
-  <link rel="stylesheet" href="./styles.css?v=20261216b" />
+  <link rel="stylesheet" href="./styles.css?v=20261216c" />
 </head>
 <body>
   <!-- 頂部導覽列（極簡、直覺、零雜訊） -->
@@ -80,12 +80,23 @@
       <p>正在從 Google 試算表載入最新資料...</p>
     </div>
 
-    <!-- 未設定 GAS 引導 -->
+    <!-- 內部連線登入畫面（首次開啟或登出後顯示，公開程式碼內零敏感資訊） -->
     <div class="setup-card hidden" id="emptySetupBox">
-      <div class="setup-icon">☁️</div>
-      <h2>尚未連接 Google 試算表</h2>
-      <p>本網頁程式碼內不存放資料，請點右上角 ⚙️ 貼上你的 Google Apps Script <code>/exec</code> 網址即可開始查詢與即時編輯。</p>
-      <button type="button" class="btn btn-primary" id="btnEmptySetup">⚙️ 設定連線網址</button>
+      <div class="setup-icon">🔒</div>
+      <h2>內部連線登入</h2>
+      <p>本網頁程式碼內不存放任何公司資料與試算表網址。請輸入管理員提供的連線網址與內部口令，<strong>此電腦只需驗證一次</strong>即可記憶使用。</p>
+      <form id="loginConnectForm" class="login-form">
+        <div class="form-group">
+          <label for="loginGasUrl">雲端連線網址（GAS <code>/exec</code>）<span class="req">*</span></label>
+          <input type="url" id="loginGasUrl" placeholder="https://script.google.com/macros/s/.../exec" required />
+        </div>
+        <div class="form-group">
+          <label for="loginApiKey">公司內部口令（若 GAS 有設定 <code>API_KEY</code>）</label>
+          <input type="password" id="loginApiKey" placeholder="輸入公司內部口令（未設定可留空）" autocomplete="current-password" />
+        </div>
+        <div class="test-result hidden" id="loginErrorMsg"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="btnLoginConnect">🔓 驗證並連線至 Google 試算表</button>
+      </form>
     </div>
 
     <!-- ================================================================ -->
@@ -369,9 +380,14 @@
             <input type="password" id="cfgApiKey" placeholder="未設定請留空" />
           </div>
         </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-primary" id="btnSaveSettings">🔗 儲存並重新連線</button>
+        <div class="modal-actions modal-actions-split">
+          <button type="button" class="btn btn-danger-soft btn-sm" id="btnLogoutDevice">🚪 登出此電腦</button>
+          <div class="modal-actions-right">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyInviteLink">🔗 複製同事快速連線連結</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveSettings">儲存並連線</button>
+          </div>
         </div>
+        <small class="help-text">「同事快速連線連結」透過網址 <code>#</code> 傳遞，不經過伺服器紀錄；同事點開後會自動存入該電腦並清空網址列。請僅在公司內部私下傳送。</small>
         <div class="test-result hidden" id="settingsTestResult"></div>
       </div>
     </div>
@@ -397,7 +413,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261216b"></script>
-  <script src="./app.js?v=20261216b"></script>
+  <script src="./config.js?v=20261216c"></script>
+  <script src="./app.js?v=20261216c"></script>
 </body>
 </html>

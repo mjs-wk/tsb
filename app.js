@@ -26,6 +26,10 @@
     try { window.localStorage.setItem(key, val); } catch (e) { /* ignore */ }
   }
 
+  function safeRemove(key) {
+    try { window.localStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
   function loadConfig() {
     const fileCfg = window.APP_CONFIG || {};
     let saved = {};
@@ -34,14 +38,33 @@
       if (raw) saved = JSON.parse(raw);
     } catch (e) { /* ignore */ }
 
-    const params = new URLSearchParams(window.location.search);
-    return {
+    // 支援透過網址 #gas=...&key=...（不經伺服器紀錄）或 ?gas=... 一次性匯入並立即清除網址列
+    let hashGas = '';
+    let hashKey = '';
+    if (window.location.hash && window.location.hash.length > 1) {
+      const hp = new URLSearchParams(window.location.hash.slice(1));
+      hashGas = (hp.get('gas') || '').trim();
+      hashKey = (hp.get('key') || '').trim();
+    }
+    const qp = new URLSearchParams(window.location.search);
+    const paramGas = (hashGas || qp.get('gas') || '').trim();
+    const paramKey = (hashKey || qp.get('key') || '').trim();
+
+    const cfg = {
       spreadsheetId: (saved.spreadsheetId || fileCfg.spreadsheetId || '').trim(),
-      gasWebAppUrl: (params.get('gas') || saved.gasWebAppUrl || fileCfg.gasWebAppUrl || '').trim(),
-      apiKey: (params.get('key') || saved.apiKey || fileCfg.apiKey || '').trim(),
+      gasWebAppUrl: (paramGas || saved.gasWebAppUrl || fileCfg.gasWebAppUrl || '').trim(),
+      apiKey: (paramKey || saved.apiKey || fileCfg.apiKey || '').trim(),
       roadsSheetName: (saved.roadsSheetName || fileCfg.roadsSheetName || '路段總表').trim(),
       shiftsSheetName: (saved.shiftsSheetName || fileCfg.shiftsSheetName || '班別路線').trim()
     };
+
+    if (paramGas || paramKey) {
+      safeSet(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch (e) { /* ignore */ }
+    }
+    return cfg;
   }
 
   function saveConfig(cfg) {
@@ -342,12 +365,28 @@
     return url.toString();
   }
 
+  function showLoginGate(errorMessage) {
+    setSyncStatus('idle', '尚未登入連線');
+    document.getElementById('loadingBox').classList.add('hidden');
+    document.getElementById('panel-roads').classList.add('hidden');
+    document.getElementById('panel-shifts').classList.add('hidden');
+    document.getElementById('editBar').classList.add('hidden');
+    document.getElementById('emptySetupBox').classList.remove('hidden');
+    document.getElementById('loginGasUrl').value = state.config.gasWebAppUrl || '';
+    document.getElementById('loginApiKey').value = state.config.apiKey || '';
+    const errEl = document.getElementById('loginErrorMsg');
+    if (errorMessage) {
+      errEl.className = 'test-result err';
+      errEl.textContent = errorMessage;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+  }
+
   async function apiFetchAll(silent) {
     if (!state.config.gasWebAppUrl) {
-      setSyncStatus('idle', '尚未設定試算表連線');
-      document.getElementById('emptySetupBox').classList.remove('hidden');
-      document.getElementById('panel-roads').classList.add('hidden');
-      document.getElementById('panel-shifts').classList.add('hidden');
+      showLoginGate('');
       return;
     }
 
@@ -363,14 +402,23 @@
       const res = await fetch(buildGasGetUrl('getAll'), { method: 'GET', redirect: 'follow' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || '讀取失敗');
+      if (!data.ok) {
+        if ((data.error || '').includes('口令')) {
+          safeRemove(STORAGE_KEYS.CACHE);
+          state.roads = [];
+          state.shifts = [];
+          showLoginGate('🔒 ' + data.error);
+          return;
+        }
+        throw new Error(data.error || '讀取失敗');
+      }
 
       state.roads = Array.isArray(data.roads) ? data.roads : [];
       state.shifts = Array.isArray(data.shifts) ? data.shifts : [];
       state.updatedAt = data.updatedAt || new Date().toISOString();
-      if (data.spreadsheetId && !state.config.spreadsheetId) {
+      if (data.spreadsheetId) {
         state.config.spreadsheetId = data.spreadsheetId;
-        updateSheetLink();
+        saveConfig(state.config);
       }
 
       persistCache();
@@ -387,6 +435,8 @@
       if (state.roads.length > 0) {
         renderAll();
         switchTab(state.activeTab);
+      } else {
+        showLoginGate('無法連線至試算表：' + (err.message || err));
       }
     }
   }
@@ -515,6 +565,10 @@
   }
 
   function setEditMode(on) {
+    if (on && !state.config.gasWebAppUrl) {
+      showToast('請先完成內部連線登入', 'error');
+      return;
+    }
     state.editMode = on;
     const btn = document.getElementById('btnToggleEdit');
     btn.classList.toggle('active', on);
@@ -1138,6 +1192,80 @@
     document.getElementById('settingsModalBackdrop').classList.add('hidden');
   }
 
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    const gasUrl = document.getElementById('loginGasUrl').value.trim();
+    const apiKey = document.getElementById('loginApiKey').value.trim();
+    const errEl = document.getElementById('loginErrorMsg');
+    const btn = document.getElementById('btnLoginConnect');
+
+    if (!gasUrl) {
+      errEl.className = 'test-result err';
+      errEl.textContent = '請輸入 GAS 網頁應用程式網址（/exec）。';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    errEl.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = '⏳ 正在驗證連線與口令...';
+
+    const testCfg = Object.assign({}, state.config, { gasWebAppUrl: gasUrl, apiKey: apiKey });
+    saveConfig(testCfg);
+
+    try {
+      const res = await fetch(buildGasGetUrl('ping'), { method: 'GET', redirect: 'follow' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '驗證失敗');
+
+      if (data.spreadsheetId) {
+        testCfg.spreadsheetId = data.spreadsheetId;
+        saveConfig(testCfg);
+      }
+      await apiFetchAll(false);
+    } catch (err) {
+      errEl.className = 'test-result err';
+      errEl.textContent = '❌ 驗證失敗：' + (err.message || err);
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔓 驗證並連線至 Google 試算表';
+    }
+  }
+
+  function handleLogoutDevice() {
+    safeRemove(STORAGE_KEYS.CONFIG);
+    safeRemove(STORAGE_KEYS.CACHE);
+    state.config = { spreadsheetId: '', gasWebAppUrl: '', apiKey: '', roadsSheetName: '路段總表', shiftsSheetName: '班別路線' };
+    state.roads = [];
+    state.shifts = [];
+    state.editMode = false;
+    document.getElementById('btnToggleEdit').classList.remove('active');
+    document.getElementById('editToggleIcon').textContent = '✏️';
+    document.getElementById('editToggleLabel').textContent = '編輯資料';
+    document.getElementById('tabRoadCount').textContent = '0';
+    document.getElementById('tabShiftCount').textContent = '0';
+    updateSheetLink();
+    closeSettingsModal();
+    showLoginGate('');
+    showToast('已登出並清除此電腦的連線設定與快取', 'success');
+  }
+
+  function handleCopyInviteLink() {
+    const gas = document.getElementById('cfgGasUrl').value.trim() || state.config.gasWebAppUrl;
+    const key = document.getElementById('cfgApiKey').value.trim() || state.config.apiKey;
+    if (!gas) {
+      showToast('請先填入 GAS 網址', 'error');
+      return;
+    }
+    const base = window.location.origin + window.location.pathname;
+    const hashParams = new URLSearchParams();
+    hashParams.set('gas', gas);
+    if (key) hashParams.set('key', key);
+    copyText(base + '#' + hashParams.toString(), '同事快速連線連結');
+  }
+
   async function handleSaveSettings() {
     const newCfg = Object.assign({}, state.config, {
       gasWebAppUrl: document.getElementById('cfgGasUrl').value.trim(),
@@ -1153,7 +1281,7 @@
     }
     saveConfig(newCfg);
     resEl.className = 'test-result ok';
-    resEl.textContent = '正在測試連線並載入試算表資料...';
+    resEl.textContent = '正在驗證連線並載入試算表資料...';
     resEl.classList.remove('hidden');
     await apiFetchAll(false);
     closeSettingsModal();
@@ -1176,7 +1304,9 @@
     document.getElementById('btnToggleEdit').addEventListener('click', function () { setEditMode(!state.editMode); });
     document.getElementById('btnExitEdit').addEventListener('click', function () { setEditMode(false); });
     document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
-    document.getElementById('btnEmptySetup').addEventListener('click', openSettingsModal);
+    document.getElementById('loginConnectForm').addEventListener('submit', handleLoginSubmit);
+    document.getElementById('btnLogoutDevice').addEventListener('click', handleLogoutDevice);
+    document.getElementById('btnCopyInviteLink').addEventListener('click', handleCopyInviteLink);
 
     // 路段搜尋與篩選
     document.getElementById('roadSearchInput').addEventListener('input', function (e) {
