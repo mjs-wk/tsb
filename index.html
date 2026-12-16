@@ -4,62 +4,64 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
-  <link rel="stylesheet" href="./styles.css?v=20261216d" />
+  <link rel="stylesheet" href="./styles.css?v=20261216e" />
 </head>
 <body>
-  <!-- 頂部導覽列（極簡、直覺、零雜訊） -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
-            <line x1="9" y1="3" x2="9" y2="18"></line>
-            <line x1="15" y1="6" x2="15" y2="21"></line>
-          </svg>
-        </div>
-        <div class="brand-info">
-          <h1>路段與班別查詢</h1>
-          <div class="sync-pill" id="syncPill" title="點擊重新同步 Google 試算表">
-            <span class="sync-dot" id="syncDot"></span>
-            <span id="syncText">正在連線 Google 試算表...</span>
+  <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
+  <div class="sticky-chrome">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+              <line x1="9" y1="3" x2="9" y2="18"></line>
+              <line x1="15" y1="6" x2="15" y2="21"></line>
+            </svg>
+          </div>
+          <div class="brand-info">
+            <h1>路段與班別查詢</h1>
+            <div class="sync-pill" id="syncPill" title="點擊重新同步 Google 試算表">
+              <span class="sync-dot" id="syncDot"></span>
+              <span id="syncText">正在連線 Google 試算表...</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 核心兩分頁切換 -->
-      <nav class="mode-tabs" aria-label="查詢模式">
-        <button type="button" class="mode-tab active" data-tab="roads">
-          🔍 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
-        </button>
-        <button type="button" class="mode-tab" data-tab="shifts">
-          📋 班別路線 <span class="tab-count" id="tabShiftCount">0</span>
-        </button>
-      </nav>
+        <!-- 核心兩分頁切換 -->
+        <nav class="mode-tabs" aria-label="查詢模式">
+          <button type="button" class="mode-tab active" data-tab="roads">
+            🔍 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
+          </button>
+          <button type="button" class="mode-tab" data-tab="shifts">
+            📋 班別路線 <span class="tab-count" id="tabShiftCount">0</span>
+          </button>
+        </nav>
 
-      <!-- 右側工具（編輯預設隱藏，按了才開啟防誤觸） -->
-      <div class="topbar-actions">
-        <button type="button" class="btn-edit-toggle" id="btnToggleEdit">
-          <span id="editToggleIcon">✏️</span>
-          <span id="editToggleLabel">編輯資料</span>
-        </button>
-        <a class="btn-icon-link" id="openSheetLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟 Google 試算表">📊</a>
-        <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定">⚙️</button>
+        <!-- 右側工具（編輯預設隱藏，按了才開啟防誤觸） -->
+        <div class="topbar-actions">
+          <button type="button" class="btn-edit-toggle" id="btnToggleEdit">
+            <span id="editToggleIcon">✏️</span>
+            <span id="editToggleLabel">編輯資料</span>
+          </button>
+          <a class="btn-icon-link" id="openSheetLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟 Google 試算表">📊</a>
+          <button type="button" class="btn-icon-link" id="btnOpenSettings" title="雲端連線設定">⚙️</button>
+        </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <!-- 編輯模式工具條（預設隱藏，點「編輯資料」後才顯示） -->
-  <div class="edit-bar hidden" id="editBar">
-    <div class="edit-bar-inner">
-      <div class="edit-bar-msg">
-        <strong>✏️ 編輯模式中</strong>
-        <span>新增、修改或刪除都會<strong>即時自動寫入 Google 試算表</strong>，不需手動匯入。</span>
-      </div>
-      <div class="edit-bar-actions">
-        <button type="button" class="btn btn-emerald btn-sm" id="btnAddRoad">＋ 新增路段</button>
-        <button type="button" class="btn btn-emerald btn-sm" id="btnAddShift">＋ 新增班別</button>
-        <button type="button" class="btn btn-dark btn-sm" id="btnExitEdit">✓ 完成編輯</button>
+    <!-- 編輯模式工具條（預設隱藏，點「編輯資料」後吸頂顯示） -->
+    <div class="edit-bar hidden" id="editBar">
+      <div class="edit-bar-inner">
+        <div class="edit-bar-msg">
+          <strong>✏️ 編輯模式中</strong>
+          <span>新增、修改或刪除會<strong>即時自動寫入 Google 試算表</strong>。</span>
+        </div>
+        <div class="edit-bar-actions">
+          <button type="button" class="btn btn-emerald btn-sm" id="btnAddRoad">＋ 新增路段</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btnAddShift">＋ 新增班別</button>
+          <button type="button" class="btn btn-dark btn-sm hidden" id="btnExitEdit">✓ 完成編輯</button>
+        </div>
       </div>
     </div>
   </div>
@@ -442,7 +444,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261216d"></script>
-  <script src="./app.js?v=20261216d"></script>
+  <script src="./config.js?v=20261216e"></script>
+  <script src="./app.js?v=20261216e"></script>
 </body>
 </html>
