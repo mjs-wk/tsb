@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
-  <link rel="stylesheet" href="./styles.css?v=20261216e" />
+  <link rel="stylesheet" href="./styles.css?v=20261217a" />
 </head>
 <body>
   <!-- 頂部固定吸頂區（導覽列 + 編輯工具條一起吸頂，往下滑也能隨時新增） -->
@@ -28,8 +28,8 @@
           </div>
         </div>
 
-        <!-- 核心兩分頁切換 -->
-        <nav class="mode-tabs" aria-label="查詢模式">
+        <!-- 核心兩分頁切換（登入後顯示） -->
+        <nav class="mode-tabs" id="modeTabsNav" aria-label="查詢模式">
           <button type="button" class="mode-tab active" data-tab="roads">
             🔍 路段查詢 <span class="tab-count" id="tabRoadCount">0</span>
           </button>
@@ -286,10 +286,17 @@
           </div>
         </div>
 
+        <!-- 重複代號即時防呆提醒 -->
+        <div class="warn-callout hidden" id="rfDupCodeWarn"></div>
+
         <div class="form-group">
           <label for="rfName">路段名稱 <span class="req">*</span></label>
           <input type="text" id="rfName" placeholder="例如：寧波西街Z" required />
         </div>
+
+        <!-- 目前關聯班別顯示 & 改路名連動提醒 -->
+        <div class="info-callout hidden" id="rfLinkedShiftsBox"></div>
+        <div class="warn-callout hidden" id="rfRenameWarn"></div>
 
         <div class="form-group">
           <label for="rfNote">備註 / 注意事項（選填）</label>
@@ -441,10 +448,13 @@
     </div>
   </div>
 
+  <!-- 回頂部懸浮按鈕 -->
+  <button type="button" class="back-to-top hidden" id="btnBackToTop" title="回到頂部" aria-label="回到頂部">↑</button>
+
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261216e"></script>
-  <script src="./app.js?v=20261216e"></script>
+  <script src="./config.js?v=20261217a"></script>
+  <script src="./app.js?v=20261217a"></script>
 </body>
 </html>

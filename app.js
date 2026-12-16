@@ -107,6 +107,10 @@
     visualStops: [],
     dragIndex: null,
 
+    // 編輯路段時暫存原本路名與關聯班別數（用於改名提醒）
+    editingRoadOrigName: '',
+    editingRoadShiftCount: 0,
+
     // 刪除確認
     confirmCallback: null
   };
@@ -368,8 +372,14 @@
     return url.toString();
   }
 
+  function setAuthenticatedNavVisible(visible) {
+    document.getElementById('modeTabsNav').classList.toggle('hidden', !visible);
+    document.getElementById('btnToggleEdit').classList.toggle('hidden', !visible);
+  }
+
   function showLoginGate(errorMessage) {
     setSyncStatus('idle', '尚未登入連線');
+    setAuthenticatedNavVisible(false);
     document.getElementById('loadingBox').classList.add('hidden');
     document.getElementById('panel-roads').classList.add('hidden');
     document.getElementById('panel-shifts').classList.add('hidden');
@@ -425,6 +435,7 @@
       }
 
       persistCache();
+      setAuthenticatedNavVisible(true);
       setSyncStatus('online', 'Google 試算表已同步 · ' + formatTime(state.updatedAt));
       document.getElementById('loadingBox').classList.add('hidden');
       renderAll();
@@ -501,6 +512,7 @@
         state.roads = d.roads;
         state.shifts = Array.isArray(d.shifts) ? d.shifts : [];
         state.updatedAt = d.updatedAt || null;
+        setAuthenticatedNavVisible(true);
         renderAll();
         return true;
       }
@@ -563,11 +575,11 @@
   }
 
   function switchTab(tab) {
+    if (!state.config.gasWebAppUrl) return;
     state.activeTab = tab;
     document.querySelectorAll('.mode-tab').forEach(function (btn) {
       btn.classList.toggle('active', btn.dataset.tab === tab);
     });
-    if (!state.config.gasWebAppUrl) return;
     document.getElementById('panel-roads').classList.toggle('hidden', tab !== 'roads');
     document.getElementById('panel-shifts').classList.toggle('hidden', tab !== 'shifts');
     if (tab === 'shifts') renderShifts();
@@ -973,6 +985,42 @@
     document.getElementById('rfCustomZoneName').required = isCustom;
   }
 
+  function checkRoadCodeDuplicate() {
+    const curId = document.getElementById('roadFormId').value.trim();
+    const rawCode = document.getElementById('rfCode').value.trim();
+    const warnEl = document.getElementById('rfDupCodeWarn');
+    if (!rawCode) {
+      warnEl.classList.add('hidden');
+      return;
+    }
+    const norm = normalizeCode(rawCode);
+    const dups = state.roads.filter(function (r) {
+      return r.id !== curId && normalizeCode(r.code) === norm;
+    });
+    if (dups.length > 0) {
+      const names = dups.map(function (d) { return d.name + '（' + d.zoneName + '）'; }).join('、');
+      warnEl.textContent = '⚠️ 注意：代號「' + rawCode + '」已存在於：' + names + '，請確認是否重複建立。';
+      warnEl.classList.remove('hidden');
+    } else {
+      warnEl.classList.add('hidden');
+    }
+  }
+
+  function checkRoadRenameWarning() {
+    const warnEl = document.getElementById('rfRenameWarn');
+    if (!state.editingRoadOrigName || state.editingRoadShiftCount === 0) {
+      warnEl.classList.add('hidden');
+      return;
+    }
+    const curName = document.getElementById('rfName').value.trim();
+    if (curName && normalizeText(curName) !== normalizeText(state.editingRoadOrigName)) {
+      warnEl.textContent = '💡 提醒：此路段目前關聯 ' + state.editingRoadShiftCount + ' 個班別。若更改路名，儲存後請一併檢查相關班別是否需要同步修改，以免代號配對中斷。';
+      warnEl.classList.remove('hidden');
+    } else {
+      warnEl.classList.add('hidden');
+    }
+  }
+
   function openRoadDrawer(road) {
     const isEdit = Boolean(road);
     document.getElementById('roadDrawerTitle').textContent = isEdit ? '編輯路段' : '新增路段';
@@ -984,6 +1032,27 @@
     document.getElementById('rfName').value = isEdit ? road.name : '';
     document.getElementById('rfVehicle').value = isEdit ? road.vehicleLabel : '汽車';
     document.getElementById('rfNote').value = isEdit ? (road.note || '') : '';
+
+    const linkedBox = document.getElementById('rfLinkedShiftsBox');
+    if (isEdit) {
+      const allLinked = (road.weekdayShifts || []).concat(road.saturdayShifts || [], road.sundayShifts || []);
+      state.editingRoadOrigName = road.name || '';
+      state.editingRoadShiftCount = allLinked.length;
+      if (allLinked.length > 0) {
+        const labels = allLinked.map(function (s) { return s.dayType + ' ' + s.name; }).join('、');
+        linkedBox.innerHTML = '<strong>📋 目前關聯班別（' + allLinked.length + ' 個）</strong>' + escapeHtml(labels);
+        linkedBox.classList.remove('hidden');
+      } else {
+        linkedBox.classList.add('hidden');
+      }
+    } else {
+      state.editingRoadOrigName = '';
+      state.editingRoadShiftCount = 0;
+      linkedBox.classList.add('hidden');
+    }
+
+    checkRoadCodeDuplicate();
+    document.getElementById('rfRenameWarn').classList.add('hidden');
 
     document.getElementById('roadDrawerBackdrop').classList.remove('hidden');
     setTimeout(function () { document.getElementById(isEdit ? 'rfName' : 'rfCode').focus(); }, 60);
@@ -1599,7 +1668,18 @@
 
     // 路段抽屜事件
     document.getElementById('rfZoneSelect').addEventListener('change', toggleCustomZoneFields);
+    document.getElementById('rfCode').addEventListener('input', checkRoadCodeDuplicate);
+    document.getElementById('rfName').addEventListener('input', checkRoadRenameWarning);
     document.getElementById('roadForm').addEventListener('submit', handleSaveRoad);
+
+    // 回頂部懸浮按鈕
+    const topBtn = document.getElementById('btnBackToTop');
+    window.addEventListener('scroll', function () {
+      topBtn.classList.toggle('hidden', window.scrollY < 320);
+    }, { passive: true });
+    topBtn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     document.getElementById('btnCloseRoadDrawer').addEventListener('click', closeRoadDrawer);
     document.getElementById('btnCancelRoadDrawer').addEventListener('click', closeRoadDrawer);
     document.getElementById('roadDrawerBackdrop').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeRoadDrawer(); });

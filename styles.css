@@ -1534,11 +1534,64 @@ html, body {
 .test-result.ok { background: var(--emerald-soft); color: #065f46; border: 1px solid #a7f3d0; }
 .test-result.err { background: var(--rose-soft); color: #be123c; border: 1px solid var(--rose-border); }
 
-/* Toast */
+/* 編輯抽屜防呆提醒框 & 關聯班別框 */
+.warn-callout {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: #92400e;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.info-callout {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: #1e40af;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.info-callout strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* 回頂部懸浮按鈕 */
+.back-to-top {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  width: 42px;
+  height: 42px;
+  border-radius: 99px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0f172a;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-md);
+  z-index: 80;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.back-to-top:hover {
+  background: var(--primary);
+  transform: translateY(-2px);
+}
+
+/* Toast（留出回頂部按鈕位置） */
 .toast-stack {
   position: fixed;
   right: 22px;
-  bottom: 22px;
+  bottom: 76px;
   z-index: 200;
   display: flex;
   flex-direction: column;
