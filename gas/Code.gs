@@ -199,10 +199,12 @@ function readShifts_(ss, sheetName) {
       missingIdUpdates.push({ rowNum: i + 2, id: id });
     }
 
+    const normalizedDay = normalizeDayType_(dayType, name);
     shifts.push({
       id: id,
-      isSaturday: dayType === '週六' || name.indexOf('週六') !== -1,
-      dayType: dayType === '週六' ? '週六' : '平日',
+      dayType: normalizedDay,
+      isSaturday: normalizedDay === '週六',
+      isSunday: normalizedDay === '週日',
       name: name,
       routeContent: routeContent,
       note: note
@@ -291,7 +293,7 @@ function addShift_(ss, sheetName, p) {
   }
   const sheet = getOrCreateSheet_(ss, sheetName, SHIFT_HEADERS);
   const id = generateId_('S');
-  const dayType = p.isSaturday ? '週六' : '平日';
+  const dayType = normalizeDayType_(p.dayType || (p.isSaturday ? '週六' : '平日'), p.name);
   const rowData = [
     dayType,
     String(p.name || '').trim(),
@@ -306,8 +308,9 @@ function addShift_(ss, sheetName, p) {
     ok: true,
     record: {
       id: id,
-      isSaturday: dayType === '週六',
       dayType: dayType,
+      isSaturday: dayType === '週六',
+      isSunday: dayType === '週日',
       name: rowData[1],
       routeContent: rowData[2],
       note: rowData[3]
@@ -323,7 +326,7 @@ function updateShift_(ss, sheetName, p) {
     return { ok: false, error: '在試算表中找不到此班別（可能已被刪除），請先重新整理。' };
   }
 
-  const dayType = p.isSaturday ? '週六' : '平日';
+  const dayType = normalizeDayType_(p.dayType || (p.isSaturday ? '週六' : '平日'), p.name);
   const rowData = [
     dayType,
     String(p.name || '').trim(),
@@ -337,8 +340,9 @@ function updateShift_(ss, sheetName, p) {
     ok: true,
     record: {
       id: rowData[4],
-      isSaturday: dayType === '週六',
       dayType: dayType,
+      isSaturday: dayType === '週六',
+      isSunday: dayType === '週日',
       name: rowData[1],
       routeContent: rowData[2],
       note: rowData[3]
@@ -383,6 +387,18 @@ function getOrCreateSheet_(ss, sheetName, headers) {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+function normalizeDayType_(dayType, name) {
+  const dt = String(dayType || '').trim();
+  const nm = String(name || '').trim();
+  if (dt === '週日' || dt === '星期日' || dt === '周日' || nm.indexOf('週日') !== -1 || nm.indexOf('星期日') !== -1) {
+    return '週日';
+  }
+  if (dt === '週六' || dt === '星期六' || dt === '周六' || nm.indexOf('週六') !== -1 || nm.indexOf('星期六') !== -1) {
+    return '週六';
+  }
+  return '平日';
 }
 
 function generateId_(prefix) {
