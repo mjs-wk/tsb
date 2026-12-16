@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>路段與班別查詢系統</title>
-  <link rel="stylesheet" href="./styles.css?v=20261216c" />
+  <link rel="stylesheet" href="./styles.css?v=20261216d" />
 </head>
 <body>
   <!-- 頂部導覽列（極簡、直覺、零雜訊） -->
@@ -143,6 +143,35 @@
 
       <!-- 若搜尋關鍵字剛好符合某班別，提供一鍵查看整條班別路線的捷徑 -->
       <div class="shift-shortcut-bar hidden" id="shiftShortcutBar"></div>
+
+      <!-- 清爽待搜畫面（預設未輸入條件時顯示，避免一進來鋪滿一堆路段卡片） -->
+      <div class="idle-search-panel hidden" id="roadIdlePanel">
+        <div class="idle-main">
+          <div class="idle-icon" aria-hidden="true">⚡</div>
+          <h2>直接輸入代號、路名或班別即可查詢</h2>
+          <p>例如輸入 <code>4055Z00</code>、<code>開封街</code>、<code>A1++</code>，或點上方任一地區／車種／日別即時篩選。</p>
+        </div>
+
+        <div class="recent-section hidden" id="recentSection">
+          <div class="recent-head">
+            <span>⏱️ 最近查詢</span>
+            <button type="button" class="link-btn" id="btnClearRecent">清除紀錄</button>
+          </div>
+          <div class="recent-chips" id="recentChips"></div>
+        </div>
+
+        <div class="idle-quick-section" id="idleExamplesSection">
+          <span class="idle-quick-label">試試搜尋：</span>
+          <button type="button" class="quick-try-chip" data-try-query="4055Z00">4055Z00</button>
+          <button type="button" class="quick-try-chip" data-try-query="開封街">開封街</button>
+          <button type="button" class="quick-try-chip" data-try-query="A1++">A1++</button>
+          <button type="button" class="quick-try-chip" data-try-query="機車">機車</button>
+        </div>
+
+        <div class="idle-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnBrowseAllRoads">📂 展開瀏覽全部路段</button>
+        </div>
+      </div>
 
       <!-- 查詢結果卡片列表 -->
       <div class="roads-grid" id="roadsGrid"></div>
@@ -413,7 +442,7 @@
   <!-- Toast 通知 -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script src="./config.js?v=20261216c"></script>
-  <script src="./app.js?v=20261216c"></script>
+  <script src="./config.js?v=20261216d"></script>
+  <script src="./app.js?v=20261216d"></script>
 </body>
 </html>

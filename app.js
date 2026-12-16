@@ -6,7 +6,8 @@
   // =========================================================================
   const STORAGE_KEYS = {
     CONFIG: 'ts_lookup_cfg_v2',
-    CACHE: 'ts_lookup_cache_v2'
+    CACHE: 'ts_lookup_cache_v2',
+    RECENT: 'ts_lookup_recent_v1'
   };
 
   // 預設地區對照表（編輯時直接選地區即可，自動帶出對應區域代號）
@@ -91,6 +92,8 @@
     roadVehicle: 'all',
     roadDay: 'all',         // all | weekday | saturday | sunday
     roadLimit: 60,
+    browseAllRoads: false,  // 預設清爽待搜，點「展開瀏覽全部」才顯示完整列表
+    recentSearches: loadRecentSearches(),
 
     // 班別路線條件
     shiftQuery: '',
@@ -426,6 +429,12 @@
       document.getElementById('loadingBox').classList.add('hidden');
       renderAll();
       switchTab(state.activeTab);
+      if (state.activeTab === 'roads' && !state.roadQuery) {
+        setTimeout(function () {
+          const inp = document.getElementById('roadSearchInput');
+          if (inp) inp.focus();
+        }, 40);
+      }
       if (!silent) showToast('已同步最新資料（' + state.roads.length + ' 路段 / ' + state.shifts.length + ' 班別）', 'success');
     } catch (err) {
       document.getElementById('loadingBox').classList.add('hidden');
@@ -606,6 +615,44 @@
     wrap.innerHTML = html.join('');
   }
 
+  function loadRecentSearches() {
+    try {
+      const raw = safeGet(STORAGE_KEYS.RECENT);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(0, 8) : [];
+    } catch (e) { return []; }
+  }
+
+  function recordRecentSearch(term) {
+    const t = String(term || '').trim();
+    if (t.length < 2) return;
+    const next = [t].concat(state.recentSearches.filter(function (x) { return x !== t; })).slice(0, 8);
+    state.recentSearches = next;
+    safeSet(STORAGE_KEYS.RECENT, JSON.stringify(next));
+  }
+
+  let recentDebounceTimer = null;
+
+  function renderIdlePanel() {
+    const recentSec = document.getElementById('recentSection');
+    const recentChips = document.getElementById('recentChips');
+    const examplesSec = document.getElementById('idleExamplesSection');
+    const browseBtn = document.getElementById('btnBrowseAllRoads');
+
+    browseBtn.textContent = '📂 展開瀏覽全部 ' + state.roads.length + ' 筆路段';
+
+    if (state.recentSearches.length > 0) {
+      recentChips.innerHTML = state.recentSearches.map(function (term) {
+        return '<button type="button" class="recent-chip" data-try-query="' + escapeHtml(term) + '">' + escapeHtml(term) + '</button>';
+      }).join('');
+      recentSec.classList.remove('hidden');
+      examplesSec.classList.add('hidden');
+    } else {
+      recentSec.classList.add('hidden');
+      examplesSec.classList.remove('hidden');
+    }
+  }
+
   function renderRoads() {
     const q = state.roadQuery.trim();
     const normQ = normalizeText(q);
@@ -613,8 +660,28 @@
 
     document.getElementById('btnClearRoadSearch').classList.toggle('hidden', !q);
 
-    // 若搜尋字命中某班別（如 A1++），在上方提供一鍵查看該班整條路線
+    const hasFilter = Boolean(q || state.roadZone !== 'all' || state.roadVehicle !== 'all' || state.roadDay !== 'all');
+    const idlePanel = document.getElementById('roadIdlePanel');
+    const grid = document.getElementById('roadsGrid');
+    const moreWrap = document.getElementById('roadsLoadMoreWrap');
     const shortcutBar = document.getElementById('shiftShortcutBar');
+
+    // 預設清爽待搜狀態：沒有輸入關鍵字、沒選篩選、也沒按「展開瀏覽全部」時不鋪滿卡片
+    if (!hasFilter && !state.browseAllRoads) {
+      shortcutBar.classList.add('hidden');
+      grid.classList.add('hidden');
+      moreWrap.classList.add('hidden');
+      document.getElementById('roadCountText').innerHTML = '資料庫共 <strong>' + state.roads.length + '</strong> 筆路段（輸入即可查詢）';
+      document.getElementById('btnResetRoadFilters').classList.add('hidden');
+      renderIdlePanel();
+      idlePanel.classList.remove('hidden');
+      return;
+    }
+
+    idlePanel.classList.add('hidden');
+    grid.classList.remove('hidden');
+
+    // 若搜尋字命中某班別（如 A1++），在上方提供一鍵查看該班整條路線
     if (q) {
       const matchedShifts = state.shifts.filter(function (s) {
         return normalizeText(s.name).includes(normQ);
@@ -665,11 +732,11 @@
       });
     }
 
-    const hasFilter = Boolean(q || state.roadZone !== 'all' || state.roadVehicle !== 'all' || state.roadDay !== 'all');
     document.getElementById('roadCountText').innerHTML = '共找到 <strong>' + filtered.length + '</strong> 筆路段';
-    document.getElementById('btnResetRoadFilters').classList.toggle('hidden', !hasFilter);
+    const resetBtn = document.getElementById('btnResetRoadFilters');
+    resetBtn.textContent = (!hasFilter && state.browseAllRoads) ? '收合列表' : '重設篩選';
+    resetBtn.classList.toggle('hidden', !hasFilter && !state.browseAllRoads);
 
-    const grid = document.getElementById('roadsGrid');
     if (filtered.length === 0) {
       const sundayHint = state.roadDay === 'sunday'
         ? '<p>目前尚無「週日」排入的路段。點右上角「✏️ 編輯資料」→「＋ 新增班別」選擇「週日」即可新增！</p>'
@@ -731,7 +798,6 @@
       );
     }).join('');
 
-    const moreWrap = document.getElementById('roadsLoadMoreWrap');
     if (filtered.length > visible.length) {
       moreWrap.classList.remove('hidden');
       document.getElementById('btnLoadMoreRoads').textContent = '顯示更多路段（還有 ' + (filtered.length - visible.length) + ' 筆）';
@@ -1313,12 +1379,31 @@
       state.roadQuery = e.target.value;
       state.roadLimit = 60;
       renderRoads();
+      clearTimeout(recentDebounceTimer);
+      const val = e.target.value.trim();
+      if (val.length >= 2) {
+        recentDebounceTimer = setTimeout(function () { recordRecentSearch(val); }, 1100);
+      }
+    });
+    document.getElementById('roadSearchInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && state.roadQuery.trim().length >= 2) {
+        recordRecentSearch(state.roadQuery.trim());
+      }
     });
     document.getElementById('btnClearRoadSearch').addEventListener('click', function () {
       state.roadQuery = '';
       document.getElementById('roadSearchInput').value = '';
       renderRoads();
       document.getElementById('roadSearchInput').focus();
+    });
+    document.getElementById('btnBrowseAllRoads').addEventListener('click', function () {
+      state.browseAllRoads = true;
+      renderRoads();
+    });
+    document.getElementById('btnClearRecent').addEventListener('click', function () {
+      state.recentSearches = [];
+      safeRemove(STORAGE_KEYS.RECENT);
+      renderIdlePanel();
     });
     document.getElementById('roadZoneChips').addEventListener('click', function (e) {
       const chip = e.target.closest('[data-zone]');
@@ -1347,6 +1432,7 @@
       state.roadZone = 'all';
       state.roadVehicle = 'all';
       state.roadDay = 'all';
+      state.browseAllRoads = false;
       document.getElementById('roadSearchInput').value = '';
       document.querySelectorAll('#roadVehicleFilter .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.val === 'all'); });
       document.querySelectorAll('#roadDayFilter .seg-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.val === 'all'); });
@@ -1414,8 +1500,22 @@
 
     // 全域點選委派
     document.addEventListener('click', function (e) {
+      const tryChip = e.target.closest('[data-try-query]');
+      if (tryChip) {
+        const val = tryChip.dataset.tryQuery;
+        state.roadQuery = val;
+        document.getElementById('roadSearchInput').value = val;
+        recordRecentSearch(val);
+        renderRoads();
+        return;
+      }
+
       const copyBtn = e.target.closest('[data-copy-code]');
-      if (copyBtn) { copyText(copyBtn.dataset.copyCode, '路段代號'); return; }
+      if (copyBtn) {
+        if (state.roadQuery.trim().length >= 2) recordRecentSearch(state.roadQuery.trim());
+        copyText(copyBtn.dataset.copyCode, '路段代號');
+        return;
+      }
 
       const jumpShift = e.target.closest('[data-jump-shift]');
       if (jumpShift) {
