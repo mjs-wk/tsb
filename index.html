@@ -1,0 +1,999 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>勤務通 FieldOps</title><style>
+*{box-sizing:border-box} :root{--bg:#f4f6f5;--paper:#fff;--ink:#172e29;--muted:#60736d;--line:#dce5e0;--accent:#087c65;--soft:#e0f3eb} body.dark{--bg:#101c1a;--paper:#1c2b27;--ink:#e7f3ee;--muted:#a9c1b8;--line:#344940;--accent:#53d9b1;--soft:#253f35}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--paper);color:var(--ink);min-height:44px}button:hover,button.active{background:var(--soft);color:var(--accent)}button.primary{background:#087c65;color:white;border:0}input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}aside{position:fixed;inset:0 auto 0 0;width:230px;background:#102e27;color:white;padding:28px 18px;display:flex;flex-direction:column;gap:12px}aside button{background:transparent;color:#c5ded5;border:0;text-align:left}aside button.active{background:#285247;color:white}main{margin-left:230px;max-width:1450px;padding:32px 5vw 70px}h1,h2,h3,p{margin:0 0 12px}h1{font-size:32px;letter-spacing:-1px}small,.muted{color:var(--muted)}.eyebrow{font-size:12px;letter-spacing:2px;font-weight:800;color:var(--accent)}.hero{background:#123d32;color:#fff;border-radius:24px;padding:28px;margin:20px 0}.hero small{color:#b4d7ca}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.between{justify-content:space-between}.number{font-size:32px;font-weight:800}.code{font:700 22px monospace;color:var(--accent)}.tag{font-size:12px;background:var(--soft);color:var(--accent);padding:4px 8px;border-radius:6px}.note{border-left:3px solid #d99032;padding:8px 12px;background:var(--bg);font-size:14px;margin:10px 0}.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:12px 0}.route{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:14px 0}.route input{width:23px;height:23px;flex-shrink:0;accent-color:#087c65}.route.done{opacity:.6}.route.done strong{text-decoration:line-through}progress{width:100%;accent-color:#20c997;height:14px}#toast{position:fixed;bottom:24px;right:24px;background:#123d32;color:white;padding:12px 20px;border-radius:12px;display:none;z-index:5}dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(92vw,650px);max-height:85vh;overflow:auto;padding:24px}dialog::backdrop{background:#0008}label{display:block;margin:10px 0}nav{display:contents}.mobilebrand{display:none}@media(max-width:700px){aside{inset:auto 0 0;width:auto;padding:5px 4px calc(5px + env(safe-area-inset-bottom));z-index:3;display:block}aside .brand,aside .foot{display:none}nav{display:grid;grid-template-columns:repeat(5,1fr)}aside button{text-align:center;padding:8px 2px;font-size:12px;min-height:52px}aside button span{display:block;font-size:19px}main{margin:0;padding:20px 16px 110px}.mobilebrand{display:block;font-weight:800;margin-bottom:20px}.filters{grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1}h1{font-size:27px}.hero{padding:20px}#toast{bottom:85px;right:12px}}button:focus-visible,input:focus-visible{outline:3px solid #38bfa0;outline-offset:2px}
+</style><body><aside><div class="brand"><div style="font-size:26px;font-weight:900">勤務通<span style="color:#66dbb6">.</span></div><small style="color:#a7c7bc">FIELDOPS / 行動勤務平台</small></div><nav id="nav"></nav><div class="foot" style="margin-top:auto;color:#a7c7bc;font-size:12px">FIELDOPS 3.0 · 本機工作空間</div></aside><main><div class="mobilebrand">勤務通 <span class="tag">FIELDOPS</span></div><div id="view"></div></main><dialog id="modal"></dialog><div id="toast" role="status"></div><script>
+const BUILTIN_ZONES_RAW = `
+===0A100_西門地區===
+1231016_忠孝西路二段16巷
+1231M16_忠孝西路2段16巷(機車)
+401500B_貴陽街2段(機車)
+4016000_貴陽街2段
+401600A_貴陽街二段A
+4024000_洛陽街
+4027000_開封街二段
+4028000_漢口街二段
+40290AO_峨嵋街A
+40290B0_峨眉街B
+40370A0_漢中街A
+40370B0_漢中街B(機車)
+40370C0_漢中街C(機車)
+40380A0_成都路A
+40380B0_成都路B
+4040050_西寧南路50巷
+40400A0_西寧南路A
+40400B0_西寧南路B
+40400CO_西寧南路C(機車)
+4041000_内江街
+404100A_内江街A
+404100B_内江街(C)(機車)
+4042000_康定路
+404200A_康定路A
+4045000_長沙街2段
+404500A_長沙街二段A
+404500B_長沙街二段(B)(機车)
+4047000_桂林路
+404700A_桂林路A
+405000A_昆明街C
+405000B_昆明街D(機車)
+40500AO_昆明街A
+40500CO_昆明街
+4058000_和平西路3段
+4075000_南寧路
+40770A0_廣州街A
+4077218_廣州街218巷
+4079000_西昌街
+4082999_西園路1段
+4083000_西園路1段A(小車)
+408300Z_西園路1段A(大車)禁用
+40950C0_環河南路2段C
+41020A0_西藏路A
+4116000_柳州街
+411600A_柳州街A
+4121000_永福街
+6018000_雙園堤外平面(大車)
+6019000_長順雙園平面
+6046000_桂林堤外平面
+6055NO7_萬華七號廣場(廣二用地)機車
+6068000_環河南路橋下A
+6069000_環河南路橋下B
+6070000_環河南路橋下C
+6070009_環河南路橋下旁堤內廢棄車道
+6071000_環南市場內環道路
+6072000_環南市場甲~丁棟地下室
+6078000_堤外防汛道
+6204000_雙園堤外平面(小車)
+1031122_環河南路1段350巷(大車)
+1477650_桂林路171號平面停車場
+1545239_西園路1段(大客車)
+1677495_漢中街D
+
+===0A200_南陽地區===
+1002000_中山北路1段
+1009000.北平西路逸仙公園南側
+100900A.逸仙公園西側無名巷
+1010000.鄭州路
+101500A.太原路B(含機車)
+10430C0.承德路1段(機車)
+30110A0.公園路A
+30110B0.公園路B
+4001000.中山南路
+4001002.中山南路2巷
+400100A.中山南路(西側)
+400100B.中山南路A
+40010W0.中山南路(西側)A機車
+40011W0.中山南路(西側)B機車
+40020WO.羅斯福路1段(西側)機車
+4003008.羅斯福路2段8巷
+4008000.青島西路
+4009000.常德街
+4010000.南陽街
+4010054.南陽街無名巷
+4011000.館前路
+401100A.館前路(A)(機車)
+401200A.襄陽路(A)(機車)
+40130A0.懷寧街A
+40130B0.懷寧街B
+4015000.貴陽街一段
+4015M00.貴陽街1段(機車)
+40170B0.重慶南路一段B
+40170C0.重慶南路一段C
+4017126.重慶南路一段126巷
+4017136.重慶南路一段136巷
+4017MA0.重慶南路1段(機車)
+4017TFG.重慶南路1段(機車限停)
+4018000.愛國西路
+4018080.重慶南路2段8巷
+4018M00.愛國西路(機車)
+4019000.重慶南路2段(機車)
+4019070.重慶南路2段70巷
+4019086.重慶南路2段86巷
+4019862.重慶南路2段86巷2弄
+4019M00.重慶南路2段(機車)測試
+40210A0.博愛路A
+40210B0.博愛路B
+40210C0.博愛路C
+40210D0.博愛路D
+4021MF0.博愛路(機車)
+4022081.中華路一段81巷
+4022085.中華路一段85巷
+4023039.中華路二段39巷
+4023075.中華路二段75巷
+40250AO.開封街一段A
+40250B0.開封街一段B
+40250C0.開封街一段C
+40260B0.漢口街一段B
+40260C0.漢口街一段C
+40300AO.武昌街一段A
+40300B0.武昌街一段B
+40300CO.武昌街一段C
+4033000.衡陽路(機)
+4033001.衡陽路(汽)
+403500A.寶慶路A
+403500B.寶慶路B(機車)
+40360A0.延平南路A
+40360B0.延平南路B
+40360CO.延平南路C
+4036121.延平南路121巷
+4036ME0.延平南路(機車)
+4044000.長沙街一段
+4046000.福州街
+40460A0.福州街A
+4048000.南昌路一段
+4048100.南昌路1段(機車)
+4049000.南昌路二段
+40490A0.南昌路二段A
+40490B0.南昌路二段B
+4051000.湖口街
+4052010.南海路(機車)
+40520A0.南海路A
+4053009.牯嶺街9巷
+4053010.牯嶺街(機車)
+4053060.牯嶺街60巷
+40530A0.牯嶺街A
+4055W00.寧波西街(機車)
+4055Y00.寧波西街Y
+4055Z00.寧波西街Z
+4056000.和平西路1段
+4057000.和平西路2段
+4057098.和平西路2段98巷
+4057104.和平西路2段104巷
+4077004.廣州街4巷
+4077008.廣州街8巷
+40770B0.廣州街B
+4077MB0.廣州街(機車)
+4077NMJ.廣州街(機車限停)
+4115005.泉州街5巷
+4115009.泉州街9巷
+41150A0.泉州街A(含6巷)
+4122000.許昌街
+4122NYM.許昌街(機車限停)
+4503000.桃源街
+4508000.信陽街
+5123000.酉陽街
+5201000.市民大道一段
+52010A0.市民大道一段北側
+6127000.中山南路2巷臨時平面
+6218000.南京西路64巷14弄平面(機车)
+A984008.中山北路一段(西側)(機車)A
+
+===0A600_大同中山區===
+1001M00.忠孝西路1段(機車)
+1002001.中山北路1段(西側)(機車)
+1003001.中山北路2段(西側)(機車)
+1003046.中山北路2段46巷
+1003096.中山北路2段96巷(機車)
+10030W1.中山北路2段B(西側)機車
+1004000.中山北路三段
+1004036.中山北路三段36巷14弄
+1010M00.鄭州路(機車)
+1012001.長安西路A(機車)
+1012192.長安西路19巷2弄(機車)
+1012M00.長安西路B(機車)
+1013001.南京西路(機車)
+1013018.南京西路18巷(機車)
+1013MAO.南京西路(機車)A
+1016001.平陽街(機車)
+1017001.五原路
+1020M00.塔城街(機車)
+1023M00.西寧北路(機車)
+1025001.民生西路(機車)
+1025003.民生西路3巷(機車)
+10250A0.民生西路0A0
+1029001.錦西街(機車)
+1029MAO.錦西街A(機車)
+1030M00.寧夏路(機車)
+1035M00.涼州街(機車)
+1038000.民權西路
+1038001.民權西路(機車)
+1038MAO.民權西路A(機車)
+1040M00.蘭州街(機車)
+1042001.民族西路(機車)
+1042M31.民族西路31巷(機車)
+1044001.承德路2段(機車)
+1044002.承德路2段B(機車)
+1044003.承德路2段C(機車)
+1044CYH.承德路2段(機車限停)
+1045001.承德路3段A(機車)
+1045002.承德路3段B(機車)
+1049M00.重慶北路1段(機車)
+1050M00.重慶北路2段(機車)
+1051M00.重慶北路3段(機車)
+1052000.天祥路
+1052001.天祥路(機車)
+1054M00.延平北路1段(機車)
+1055001.昌吉街(機車)
+1055MAO.昌吉街A(機車)
+1056M00.延平北路2段(機車)
+1056MP1.延平北路2段247巷機車平面停车场
+1057M00.延平北路3段(機車)
+1064M00.環河北路1段(機車)
+1067001.庫倫街(機車)
+1068M10.酒泉街10巷(機車)
+1231M00.忠孝西路2段(機車)
+1279000.撫順街
+1284M00.保安街(機車)
+6001067.庫倫街廣場停車場
+B575264.中山北路2段36巷
+C786140.民權西路160巷機車平面停車场
+
+===0C500_古亭地區===
+2023443.中華路2段443巷
+3054000.師大路
+30540A0.師大路A
+3054MB0.師大路B(機車)
+4003MS0.羅斯福路2段(西側)(機車)
+4004MSO.羅斯福路3段(西側)(機車)
+4023000.中華路2段
+4023300.中華路2段300巷13弄
+4023315.中華路2段315巷
+4023364.中華路2段364巷17弄及24弄
+4023416.中華路2段416巷
+4023FPL.新和庭園平面停車場
+4042317.康定路317巷
+404700B.桂林路(C)(機車)
+4049M00.南昌路2段(機車)
+40500D0.昆明街(C)(機車)
+40520B0.南海路B
+4053084.牯嶺街84巷
+4053095.牯嶺街95巷
+4053M05.牯嶺街(機車)
+4053YB0.牯嶺街YB0
+4053ZB0.牯嶺街ZB0
+4055000.寧波西街
+405500A.寧波西街A
+4055181.寧波西街181巷
+4056M00.和平西路1段(機車)
+405800A.和平西路3段(機車)
+4059000.晉江街
+40600A0.汀州路1段A
+40600B0.汀州路1段B
+4061000.汀州路2段
+4061178.汀州路2段178巷
+4061M00.汀州路2段B(機車)
+4061M01.汀州路2段A(機車)
+4061Y00.汀州路2段Y00
+4061200.汀州路2段Z00
+4062M00.汀州路3段(機車)
+4064024.金門街24巷
+4064034.金門街34巷
+4064044.金門街44巷
+4064L11.金門街11巷
+4064L27.金門街27巷
+4066000.同安街
+4066101.同安街101巷
+4067000.廈門街
+4067113.廈門街113巷
+4067135.廈門街135巷
+4068000.三元街
+4070000.惠安街
+40730A0.水源路A
+40730B0.水源路B
+40770C0.廣州街C(機車)
+408300A.西園路1段(A)(機車)
+408300B.西園路1段(B)(機車)
+4083282.西園路一段282巷(機車)
+4083306.西園路一段306巷(機車)
+4084000.大理街
+4084020.大理街160巷20弄
+4084024.大理街160巷24弄
+4084026.大理街160巷26弄
+4084156.大理街156巷
+4084160.大理街160巷
+4084170.大理街170巷
+4084175.大理街175巷
+40850A0.西園路2段
+40860B0.营光路B
+4091000.青年路
+4091068.青年路68巷
+4091152.青年路152巷
+4091168.青年路168巷49弄
+4092277.萬大路277巷33弄
+4092423.萬大路423巷
+4095175.環河南路2段175巷
+4097089.雙園街89巷
+409710B.雙園街107巷
+4098000.長順街
+4098046.長順街46巷
+409806A.長順街60巷
+4098107.長順街107巷
+4098123.長順街123巷
+41020CO.西藏路C
+4102125.西藏路125巷
+4102155.西藏路115巷
+41150B0.泉州街B
+4117000.國興路
+4507000.萬青街
+5108000.詔安街
+5108038.詔安街38巷
+5108YQE.詔安街(機車限停)
+5129000.艋舺大道(A)(機車)
+5129120.艋舺大道120巷38弄
+5230000.艋舺大道
+5240155.富民路155巷
+5300000.雙和街
+6055000.萬華火車站週邊
+6058000.華中橋堤外(一)停車场
+6058002.華中橋堤外(二)停車场
+6088000.福州街廣場
+A102953.詔安街220巷
+A425084.中華路二段409巷平面停车场
+1177627.環南堤外平面停車場(大車)
+1261676.華中橋堤外(三)平面停车场
+1338598.营光路197巷
+1355404.環河快速道路停車場
+1721335.環南堤外平面停車場
+1969070.雙園河濱公園堤外防汛道路
+
+===0F200_大同區===
+1010143_鄭州路143巷
+10120A0_長安西路A
+10120B0_長安西路B
+1013025_南京西路25巷
+10130A0_南京西路A
+10130B0_南京西路B
+1013302_南京西路302巷
+1013344_南京西路344巷
+1015000_太原路
+10150A0_太原路A
+1016000_平陽街
+1016NXM_平陽街寧夏夜市(機車限停)
+1017000_五原路
+1019000_天水路
+101M115_太原路115巷(機車)
+1020000_塔城街
+1020024_塔城街24巷
+1021000_甘谷街
+1023Y00_西寧北路
+1025000_民生西路
+102500Y_民生西路A
+102500Z_民生西路B
+1025423_民生西路423巷
+1026000_雙速街
+1027000_萬全街
+102700A_萬全街A
+1029000_錦西街
+1029038_錦西街38巷
+1029053_錦西街53巷
+10300AO_寧夏路A
+10300B0_寧夏路B
+1031000_甘州街
+10320A0_民樂街A
+10320B0_民樂街
+1033000_安西街
+10340A0_迪化街1段A
+10340B0_迪化街1段B
+10350A0_涼州街A
+10350B0_涼州街B
+1036000_歸綏街
+1037000_迪化街2段
+1037149_迪化街2段149巷
+1037172_迪化街2段172巷
+1037268_迪化街2段268巷
+1037296_迪化街2段296巷
+1038102_民權西路102巷
+1038144_民權西路144巷19弄
+104000A_蘭州街A
+1041000_伊寧街
+1042000_民族西路
+1042002_民族西路76巷2弄
+1042031_民族西路31巷
+1042032_民族西路32巷
+1042187_民族西路187巷
+1042225_民族西路225巷
+1042252_民族西路252巷
+1042303_民族西路303巷
+1042MZP_民族西路303巷臨時平面停車場
+10440AO_承德路二段A
+10440B0_承德路2段B-西側雙號
+10440C0_承德路二段91巷
+1045000_承德路三段
+1045024_承德路三段24巷
+1045028_承德路三段28巷
+1045190_承德路三段190巷
+1045198_承德路三段198巷
+1045208_承德路3段208巷
+1045285_承德路3段285巷
+1049000_重慶北路1段
+104L221_民族西路221巷
+1051045_重慶北3段236巷45弄
+10510B0_重慶北路3段
+1051120_重慶北路3段120巷
+1051191_重慶北3段191巷1弄
+1051223_重慶北路3段223巷
+1051243_重慶北路3段243巷
+1051252_重慶北3段252巷
+1051312_重慶北路3段312巷
+1051383_重慶北路3段383巷
+1055000_昌吉街
+1055061_昌吉街61巷
+1055095_昌吉街95巷
+1055099_昌吉街99巷
+1055L33_昌吉街33巷
+1057318_延平北路3段18巷
+1058000_延平北路4段
+10580A0_延平北路4~5段
+1058111_延平北路4段111巷
+1058294_延平北路4段294巷
+105L113_延平北路3段113巷
+105L236_重慶北路3段236巷
+1065000_環河北路2段
+1065145_環河北路2段145巷
+1065205_環河北路2段205巷
+1065213_環河北路2段213巷
+1066000_大龍街
+106600A_大龍老人住宅無名巷
+1066089_大龍街89巷
+1066091_大龍街91巷
+1067000_庫倫街
+10680AO_酒泉街
+1069000_哈密街
+1069053_哈密街59巷53弄
+1069059_哈密街59巷
+1069078_哈密街59巷78弄
+106959A_哈密街59巷56弄
+1070000_敦煌路B
+1070021_敦煌路21巷
+10700AO_敦煌路A
+10700B0_慶昌橋下
+10700CO_敦煌路C
+1279041_撫順街41巷
+1284000_保安街
+5200000_玉門街
+5200X00_玉門街(大車)
+5214000_華亭街
+6075000_堤外3號水門(小車)
+607500Z_堤外3號水門(大車)
+6076000_堤外5號水門
+6077000_水門圍牆邊
+6136000_承德橋下停車場(堤外)
+6143000_敦煌路大型車平面停車場
+C032460_承德路3段8巷
+C267938_延平北路2段247巷
+C307697_臺北大橋橋下機車停車场
+C465152_重慶北路3段205巷
+C654596_平陽街18號機車平面停車場
+C870685_承德路三段85巷
+
+===01214.12-14(萬華區)===
+4083261.西圈路二段261巷20弄
+4083320.西園路二段320巷55弄
+408332A.西園路二段320巷
+4083372.西園路二段372巷
+4085000.西園路二段
+40860A0.莒光路A
+4086299.莒光路299巷
+408L261.西園路二段281巷
+4092000.萬大路
+4092090.萬大路90巷
+4092344.萬大路344巷
+4092534.萬大路534巷
+4093000.民和街
+4095056.環河南路二段250巷56弄
+40950A0.環河南路二段A
+40950B0.環河南路二段B(機車)
+4095250.環河南路二段250巷
+4095A33.環河南路二段250巷33弄
+4096000.環河南路三段
+4099000.寶興街
+4099080.寶興街80巷
+4099140.寶興興街140巷
+4100035.東園街35巷
+4100067.東園街67巷
+4100073.東園街73巷
+4101000.德昌街
+4101010.德昌街10巷
+4101185.德昌街185巷
+4101261.德昌街261巷
+41020B0.西藏路B
+4102199.西藏路199巷
+4103000.興義街
+512900B.艋舺大道(機車格)
+6217000.西藏路A
+1448215.萬大路486巷46弄
+1926961.萬大路424巷
+`;
+const BUILTIN_SHIFTS_RAW = `
+A1++
+寧波西街Z+湖口街+南昌路一段+南昌路二段(41-46、46A智慧往不開單)+福州街+牯嶺街A+羅斯福路2段8巷+轱嶺街9巷
+
+週六 A1
+南昌路一段+南昌路二段+福州街+福州街A(三格計程車)+牯嶺街A
+
+週六 A1+
+和平西路1段+南昌路一段+南昌路二段+福州街+福州街A(三格計程車)+牯嶺街A
+
+週六 A4
+泉州街A(含6巷)+寧波西街Y+和平西路2段
+
+A5++
+南海路A+寧波西街Y+泉州街A(含6巷)+重慶南路二段86巷+和平西路2段+泉州街9巷
+
+週六 A5
+南昌路一段+南海路A+寧波西街Z+泉州街A(含6巷)+重慶南路二段86巷+湖口街+牯嶺街A
+
+A6+
+延平南路B+中華路二段75巷+中華路二段39巷+博愛路A+廣州街B+廣州街8巷+重慶南路2段8巷+廣州街4巷
+
+週六 A6
+中華路一段81巷+中華路一段83巷+延平南路A+中華路二段75巷+延平南路B+廣州街B(計程車3格)+博愛路A(計程車格2格)
+
+A8
+桃源街+延平南路A+中華路1段85巷+中華路1段81巷+公園路A+重慶南路一段126巷+重慶南路一段136巷+博愛路C+貴陽街一段(1~5、42、43智慧柱不開)+愛國西路
+
+週六 A8
+貴陽街一段【1-5、42、43智慧柱不開】+公園路A+重慶南路一段126巷+重慶南路一段136巷+博愛路C+愛國西路+桃源街+延平南路121巷
+
+A9
+博愛路C+桃源街+延平南路A+長沙街1段+延平南路121巷+衡陽路(汽)+懷寧街A
+
+週六 A9
+桃源街+博愛路C+延平南路A+長沙街一段+衡陽路(汽)+懷寧街A
+
+A12
+開封街一段A、B、C+博愛路C+懷寧街A(忠孝西路-襄陽路)+漢口街一段B、C+延平南路A(車格:11+A、14+A)+武昌街一段A、B、C+重慶南路一段B【卸貨、身障】+重慶慶南路一段C【限時】+館前路+許昌街+南陽街+酉陽街+公園路B+青島西路
+
+B1
+開封街二段+漢口街二段+昆明街A+峨眉街B+洛陽街+西寧南路A+漢中街D+成都路B【8-19車柱不收】+成都路A+峨眉街A+康定路+環河南路橋下C
+
+B3
+[備註] 幫C14開環南堤外平面停車場+環南堤外平面停車場(大車)空車單
+昆明街A+峨眉街B+漢口街二段+西寧南路A+成都路B
+
+2B4
+[備註] 【17:00後接】
+西寧南路A+成都路B+洛陽街+忠孝西路2段16巷(機車)
+
+B6
+[備註] 【前接】(南陽地區)A10開封街一段C+博愛路B+博愛路D+延平南路C
+開封街二段+昆明街A+西寧南路A+漢中街B(機車)+洛陽街+忠孝西路2段16巷(機車)+漢口街二段
+
+B7
+昆明街D(機車)+西寧南路C(機車)+内江街C(機車)+長沙街二段(B(機車)+貴陽街2段(機車)+漢中街C(機車)
+
+B8+
+桂林路A+昆明街+廣州街A+柳州街+南寧路+和平西路3段+【古亭地區】艋舺大道+康定路317巷(週六不收費)
+
+B9
+西寧南路B+昆明街C+内江街A+長沙街二段A+貴陽街二段A+漢中街A+柳州街A+永福街
+
+B10+
+内江街+長沙街二段+貴陽街二段+西園路一段+西昌街+桂林路+西園路1段A(小車)+西園路1段(大客車)+廣州街218巷+環河南路2段C
+
+週六 B10
+内江街+長沙街二段+貴陽街二段+西園路一段+西昌街+桂林路
+
+B11+
+[備註] 空車單自己開
+雙園堤外平面(小車X入口右側)+長順雙園平面+環河南路橋下旁堤內廢棄車道(週六不收費)+【古亭地區】環河快速道路停車場(週六不收費)
+
+週六 B11
+雙園堤外平面(小車)(入口右側)不開立空車單+長順雙園平面
+
+B12
+[備註] 不開立空車單
+雙園堤外平面(小車)+雙園堤外平面(大車)+長順雙園平面
+
+B12+
+[備註] 空車單自己開
+雙園堤外平面(小車)(入口左側)+雙園堤外平面(大車)
+
+週六 B12
+[備註] 不開立空車單
+雙園堤外平面(小車)(入口左側)+雙園堤外平面(大車)
+
+週六 B13
+[備註] 計時首圈完幫B12開立空車單
+環河南路橋下A+桂林路171號平面停車場+桂林堤外平面(汽車計次)+堤外防汛道(汽車計次)
+
+B14+
+環河南路橋下A+環河南路橋下B+桂林路171號平面停車場
+
+週六 B14
+[備註] 首圈完幫B11開立雙園堤外平面(小車)空車單
+環河南路橋下A+環河南路橋下B
+
+C1+
+中華路2段364巷17弄及24弄+中華路2段416巷+國興路+雙和街+西藏路115巷+西藏路125巷+萬大路277巷33弄
+
+C3++
+汀州路2段+汀州路2段Z00+同安街+師大路+師大路A+牯嶺街YB0+晉江街+汀州路2段178巷+同安街101巷+金門街44巷+金門街24巷+金門街34巷+金門街11巷+金門街27巷+廈門街113巷+廈門街135巷+廈門街+【南陽地區】南昌路二段B+南昌路二段A
+
+C4++
+【南陽地區】和平西路1段+和平西路2段+牯嶺街A+牯嶺街ZBO+汀州路2段ZOO+牯嶺街84巷+汀州路2段Y00+福州街廣場+水源路B+汀州路一段A+泉州街B【52~55號格智慧柱不開單】+詔安街38巷
+
+C5+
+寧波西街+寧波西街A+詔安街+水源路A+中華路2段+國興路+中華路2段443巷+寧波西街181巷+詔安街220巷+中華路二段409巷平面停車場
+
+C7+
+青年路+青年路152巷+水源路A+青年路68巷+萬青街+萬大路423巷
+
+C8++
+三元街+汀州路一段A+南海路B+惠安街+西藏路C+【南陽地區】和平西路2段98巷+和平西路2段104巷
+
+C9+
+西藏路C+茗光路B+汀州一段B+汀州一段A+艋舺大道120巷38弄+中華路2段364巷17弄及24弄+中華路2段300巷13弄+中華路2段+中華路2段315巷+茗光路197巷
+
+C11
+汀州路2段A(機車)+汀州路2段B(機車)+師大路B(機車)+羅斯福路3段(西側)(機車)+羅斯福路2段(西側)(機車)+南昌路2段(機車)+轱嶺街(機車)+和平西路1段(機車)
+
+C13+
+艋舺大道+雙園街89巷+雙園街107巷+長順街+長順街46巷+長順街60巷+長順街107巷+長順街123巷+大理街+大理街156巷+大理街160巷+大理街170巷+大理街175巷+大理街160巷20弄+大理街160巷24弄+大理街160巷26弄+環河南路2段175巷+西園路2段+萬華火車站週邊+【西門地區】西園路1段A(小車)+康定路A+和平西路3段
+
+C14
+環南提外平面停車場(不開立空車單)+環南堤外平面停車場(大車)(不開立空車單)+華中橋堤外(一)停車場+華中橋堤外(二)停車場+雙園河濱公園堤外防汛道路【汽車計次】+堤外防汛道【汽車計次】+桂林堤外平面【汽車計次】
+
+C14+
+環南堤外平面停車場(不開立空車單)+環南堤外平面停車場(大車)(不開立空車單)+華中橋堤外(一)停車場+華中橋堤外(二)停車場+環河快速道路停車場(不開立空車單)+雙園河濱公園堤外防汛道路【汽車計次】+【西門地區】環河南路橋下旁堤內廢棄車道(不開立空車單)+堤外防汛道【汽車計次】+桂林堤外平面【汽車計次】
+
+週六 D1+
+【大同區】承德路三段+昌吉街+大瀧街91巷+撫順街41巷+重慶北路三段+重慶北路3段120巷+迪化街2段149巷+迪化街2段172巷
+
+D2+
+[備註] (一~五)
+【大同區】承德路三段+昌吉街+大龍街91巷+昌吉街61巷+民族西路31巷+民族西路32巷+撫順街41巷+民族西路76巷2弄+大龍街89巷+承德路三段24巷+昌吉街33巷+承德路三段85巷
+
+D3+
+[備註] (一~五)
+【大同區】重慶北路三段+昌吉街+重慶北路3段120巷+迪化街2段149巷+迪化街2段172巷+迪化街2段268巷+延平北路4段+重慶北路3段236巷45弄+迪化街2段+民族西路303巷+環河北路2段205巷+延平北路4段111巷+伊寧街+昌吉街95巷+環河北路2段145巷+民族西路225巷
+
+週六 D3
+【大同區】酒泉街+大龍街+重慶北路三段+重慶北路3段223巷+重慶北路3段236巷45弄+民族西路225巷+重慶北路3段236巷+承德路3段208巷+承德路3段
+
+D5+
+[備註] (一~五)
+【大同區】酒泉街+大龍街+承德路三段+承德路3段208巷+重慶北路3段223巷+重慶北路3段243巷+重慶北路3段236巷+民族西路221巷+承德路三段190巷+承德路三段198巷+民族西路187巷+重慶北路3段191巷1弄+重慶北路3段205巷+重慶北路3段252巷
+
+D6++
+敦煌路大型車平面停車場+承德橋下停車場(堤外)+承德路3段+敦煌路21巷+玉門街+玉門街(大車)+承德路3段285巷+敦煌路A
+
+週六 D6+
+[備註] 【前接】【大同中山區】庫倫街(機車)+承德路3段A(機車)
+敦煌路大型車平面停車場+承德橋下停車場(堤外)+敦煌路21巷
+
+D7+
+敦煌路A+慶昌橋下+重慶北路3段+哈密街+哈密街59巷+哈密街59巷53弄+哈密街59巷56弄+哈密街59巷78弄+重慶北路3段383巷+重慶北路3段312巷
+
+週六 D7
+敦煌路A+慶昌橋下+承德路3段+玉門街+玉門街(大車)
+
+週六 D8+
+敦煌路B+敦煌路C+延平北路4~5段+慶昌橋下+環河北路2段
+
+D9+
+[備註] 自己開立空車單
+延平北路4段+環河北路2段+敦煌路B+敦煌路C+延平北路4-5段+慶昌橋下+延平北路4段294巷
+
+週六 D9+
+重慶北路3段+延平北路4段+哈密街+哈密街59巷+迪化街2段+迪化街2段268巷+延平北路4段
+
+E1
+【大同中山區】承德路3段A(機車)+承德路3段B(機車)+錦西街(機車)+天祥點(機車)+承德路2段B(機車)+昌吉街(機車)+酒泉街10巷+民族西路31巷+民族西路(機車)+庫倫街(機車)+承德路3段A(機車)
+
+週六 E1
+[備註] 【後接】庫倫街(機車)+承德路3段A(機車)
+【大同中山區】承德路3段A(機車)+承德路3段B(機車)+錦西街(機車+天祥路(機車)+承德路2段B(機車)+昌吉街(機車)+酒泉街10巷+民族西路31巷+民族西路(機車)
+
+E3
+中山北路2段96巷(機車)+民生西路3巷(機車)+民生西路(機車)+錦西街(機車)
+
+E5
+[備註] 【後接】【大同中山區】南京西路(機車)+南京西路(機車)A+【南陽地區】鄭州路+【南陽地區】大原路B(含機車)
+重慶北路1段(機車)+塔城街(機車)+西寧北路(機車)+環河北路1段(機車)+長安西路B(機車+鄭州路(機車)
+
+E12
+[備註] 【後接】【大同中山區】保安街(機車)+錦西街A(機車)+寧夏路(機車)+蘭州街(機車)+凉州街(機車)
+【大同中山區】民權西路A(機車)+重慶北路2段(機車)+重慶北路3段(機車)+延平北路2段(機車)+延平北路3段(微車)+昌吉街A(機車)+延平北路二段247巷(機車)平面停車場+民權西路(機車)+民權西路160後車平面停車車場+【大同區】臺北大橋橋下機車停車場+延平北路2段247巷
+
+E7+
+甘州街+涼州街B+歸綏街+保安街+凉州街A+迪化街1段A+安西街+民業街A+民生西路423巷(週六不收費)
+
+E8+
+太原路A+五原路+民生西路+民生西路B+萬全街+寧夏路A+寧夏路B+錦西街(承德左)+錦西街53巷+蘭州街A+涼州街B+涼州街A+民權西路102巷【週六不收費】+民權西路144巷19【週六不收費】
+
+E9+
+【大同地區】長安西路A+南京西路A+南京西路302巷+平陽街+太原路+太原路A+天水路+寧夏路B+重慶北路1段+華亭街+南京西路344巷【週六不收費】+【大同中山區】承德路2段(機車)+【南陽地區】太原路B(含機車)+承德路1段(機車)
+
+E10+
+[備註] 首圈完幫E11開立堤外3號水門(大車)空車單；【17:00接E11機子請務必切換自己工號】
+長安西路B+南京西路B+塔城街+西寧北路+【09-17時】民樂街+迪化街1段B+鄭州路143巷(週六不收費)
+
+E11 (水門)
+[備註] 【17:00交機給E10人員】不開立堤外3號水門(大車)空車單；【前接】【大同中山區】南京西路(機車)+南京西路(機車)A+平陽街(機車)+保安街(機車)+錦西街A(機車)+寧夏路(機車)+蘭州街(機車)+涼州街(機車)+【南陽地區】太原路B(含機車)+【大同地區】太原路115巷(機車)
+提外3號水門(小車)+提外3號水門(大車)+堤外5號水門+水門圍牆邊
+
+E13 地
+【大同區】錦西街(承德右)+承德路二段A+萬全街A+錦西街38巷+承德路二段91巷+南京西路25巷+【大同中山區】天祥路+中山北路2段46巷+中山北路三段+中山北路三段36巷14弄+撫頂街+民生西路0A0
+
+週六 E13地
+【大同區】錦西街+承德路二段A+萬全街A+南京西路25巷+【大同中山區】天祥路+中山北路三段+撫順街+民生西路0A0
+`;
+        function normalizeText(str) {
+            if (!str) return '';
+            return String(str)
+                .toUpperCase()
+                .replace(/[\s　]+/g, '')
+                .replace(/一段/g, '1段').replace(/二段/g, '2段').replace(/三段/g, '3段').replace(/四段/g, '4段').replace(/五段/g, '5段')
+                .replace(/内/g, '內').replace(/峨嵋/g, '峨眉').replace(/臺/g, '台')
+                .replace(/機车/g, '機車').replace(/微車/g, '機車').replace(/停车/g, '停車').replace(/场/g, '場')
+                .replace(/轱/g, '牯').replace(/营光/g, '莒光').replace(/茗光/g, '莒光')
+                .replace(/西圈/g, '西園').replace(/雙速/g, '雙連').replace(/撫頂/g, '撫順')
+                .replace(/提外/g, '堤外').replace(/大瀧/g, '大龍').replace(/民業/g, '民樂')
+                .replace(/天祥點/g, '天祥路').replace(/大原路/g, '太原路').replace(/寶興興/g, '寶興')
+                .replace(/重慶慶南/g, '重慶南')
+                .replace(/[（）()【】\[\]「」]/g, '')
+                .replace(/[-~～]/g, '');
+        }
+
+        function normalizeCode(code) {
+            if (!code) return '';
+            return String(code).toUpperCase().replace(/O/g, '0').replace(/\s+/g, '');
+        }
+
+        function detectVehicle(name, explicit = 'auto') {
+            if (explicit && explicit !== 'auto') return explicit;
+            const s = String(name || '');
+            if (s.includes('含機車')) return 'both';
+            if (s.includes('機車') || s.includes('(機)') || s.includes('微車') || s.includes('機车')) return 'moto';
+            if (s.includes('大車') || s.includes('大客車') || s.includes('大型車')) return 'large';
+            return 'car';
+        }
+
+        function getVehicleLabel(v) {
+            if (v === 'moto') return '機車';
+            if (v === 'large') return '大車';
+            if (v === 'both') return '汽機車共用';
+            return '汽車';
+        }
+
+        function splitByPlusOutsideParens(str) {
+            const res = [];
+            let cur = '';
+            let depth = 0;
+            for (let i = 0; i < str.length; i++) {
+                const ch = str[i];
+                if (ch === '(' || ch === '（' || ch === '【') depth++;
+                else if (ch === ')' || ch === '）' || ch === '】') depth = Math.max(0, depth - 1);
+                else if (ch === '+' && depth === 0) {
+                    res.push(cur);
+                    cur = '';
+                    continue;
+                }
+                cur += ch;
+            }
+            if (cur) res.push(cur);
+            return res;
+        }
+
+        function extractRoadItemInfo(rawToken) {
+            let text = String(rawToken || '').trim();
+            let notes = [];
+            let satFree = false;
+
+            if (text.includes('週六不收費')) {
+                satFree = true;
+                notes.push('週六不收費');
+            }
+
+            text = text.replace(/【([^】]+)】/g, (m, inner) => {
+                if (['大同區', '大同地區', '大同中山區', '南陽地區', '西門地區', '古亭地區'].includes(inner)) return '';
+                notes.push(inner);
+                return '';
+            });
+
+            const noteKeywords = ['智慧', '計程車', '不開', '週六不收費', '計次', '卸貨', '身障', '限時', '車柱', '入口', '忠孝西路', '車格', '承德左', '承德右'];
+            text = text.replace(/\(([^)]+)\)/g, (m, inner) => {
+                if (noteKeywords.some(kw => inner.includes(kw))) {
+                    notes.push(inner);
+                    return '';
+                }
+                return m;
+            });
+
+            if (text.includes('不開立空車單')) {
+                notes.push('不開立空車單');
+                text = text.replace(/不開立空車單/g, '');
+            }
+
+            return {
+                cleanName: text.trim(),
+                note: [...new Set(notes)].join('・'),
+                satFree
+            };
+        }
+
+        function expandMultiRoads(cleanName) {
+            const m = cleanName.match(/^(.+?)([A-Z])(?:[、,]([A-Z]))+$/);
+            if (m) {
+                const prefix = m[1];
+                const letters = cleanName.slice(prefix.length).split(/[、,]/).filter(Boolean);
+                return letters.map(l => prefix + l);
+            }
+            return [cleanName];
+        }
+
+        // =========================================================================
+        // 6. 原始資料解析與雙向關聯重建
+        // =========================================================================
+        function parseZonesRawText(raw) {
+            const lines = raw.split(/\r?\n/);
+            const roads = [];
+            const seen = new Set();
+            let curZoneCode = '0A100';
+            let curZoneName = '未分類';
+
+            lines.forEach(lineRaw => {
+                const line = lineRaw.trim();
+                if (!line) return;
+                const hm = line.match(/^={2,}(.+?)={2,}$/);
+                if (hm) {
+                    const hdr = hm[1].trim();
+                    const sepIdx = hdr.search(/[_.]/);
+                    if (sepIdx !== -1) {
+                        curZoneCode = hdr.slice(0, sepIdx).trim();
+                        curZoneName = hdr.slice(sepIdx + 1).trim();
+                    } else {
+                        curZoneCode = hdr;
+                        curZoneName = hdr;
+                    }
+                    return;
+                }
+                const rm = line.match(/^([A-Za-z0-9]+)[_.](.+)$/);
+                if (!rm) return;
+                const code = rm[1].trim();
+                const name = rm[2].trim();
+                const key = `${curZoneCode}|${code}|${name}`;
+                if (seen.has(key)) return;
+                seen.add(key);
+
+                roads.push({
+                    id: 'r_' + roads.length + '_' + Math.random().toString(36).slice(2, 6),
+                    zoneCode: curZoneCode,
+                    zoneName: curZoneName,
+                    code: code,
+                    name: name,
+                    vehicle: detectVehicle(name, 'auto'),
+                    note: ''
+                });
+            });
+            return roads;
+        }
+
+        function parseShiftsRawText(raw) {
+            const blocks = raw.trim().split(/\n\s*\n+/);
+            const shifts = [];
+            blocks.forEach((blk, idx) => {
+                const lines = blk.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                if (!lines.length) return;
+                if (lines[0].startsWith('★')) lines.shift();
+                if (!lines.length) return;
+
+                const name = lines[0];
+                const isSaturday = name.includes('週六');
+                const notes = [];
+                const routeParts = [];
+                for (let i = 1; i < lines.length; i++) {
+                    if (lines[i].startsWith('[備註]')) {
+                        notes.push(lines[i].replace(/^\[備註\]\s*/, ''));
+                    } else {
+                        routeParts.push(lines[i]);
+                    }
+                }
+                shifts.push({
+                    id: 's_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+                    name: name,
+                    isSaturday: isSaturday,
+                    note: notes.join('；'),
+                    routeContent: routeParts.join('+')
+                });
+            });
+            return shifts;
+        }
+
+        // 重建所有衍生索引與雙向關聯（路段 <-> 班別）
+        function rebuildRelationships() {
+            const zoneMap = new Map();
+            const normRoadMap = new Map();
+
+            state.roads.forEach(r => {
+                r.normName = normalizeText(r.name);
+                r.normCode = normalizeCode(r.code);
+                r.weekdayShifts = [];
+                r.saturdayShifts = [];
+                r.derivedNotes = r.note ? [r.note] : [];
+                r.satFree = (r.note || '').includes('週六不收費');
+
+                if (!zoneMap.has(r.zoneCode)) {
+                    zoneMap.set(r.zoneCode, { code: r.zoneCode, name: r.zoneName, count: 0 });
+                }
+                zoneMap.get(r.zoneCode).count++;
+
+                if (!normRoadMap.has(r.normName)) normRoadMap.set(r.normName, []);
+                normRoadMap.get(r.normName).push(r);
+            });
+
+            state.zones = Array.from(zoneMap.values());
+
+            state.shifts.forEach(s => {
+                const gm = s.name.match(/([A-E])/i);
+                s.group = gm ? gm[1].toUpperCase() : 'OTHER';
+                s.parsedItems = [];
+
+                const rawTokens = splitByPlusOutsideParens((s.routeContent || '').replace(/\r?\n/g, '+'));
+                let regionHint = '';
+
+                rawTokens.forEach(tok => {
+                    const t = tok.trim();
+                    if (!t) return;
+                    const regM = t.match(/【(大同區|大同地區|大同中山區|南陽地區|西門地區|古亭地區)】/);
+                    if (regM) regionHint = regM[1].replace('地區', '');
+
+                    const info = extractRoadItemInfo(t);
+                    if (!info.cleanName) return;
+
+                    expandMultiRoads(info.cleanName).forEach(expName => {
+                        const targetNorm = normalizeText(expName);
+                        let matches = normRoadMap.get(targetNorm) || [];
+                        if (matches.length === 0) {
+                            const noLu = targetNorm.replace(/路/g, '');
+                            matches = state.roads.filter(r => r.normName.replace(/路/g, '') === noLu);
+                        }
+                        if (matches.length > 1 && regionHint) {
+                            const hinted = matches.filter(r => r.zoneName.includes(regionHint));
+                            if (hinted.length > 0) matches = hinted;
+                        }
+
+                        s.parsedItems.push({
+                            cleanName: expName,
+                            note: info.note,
+                            satFree: info.satFree,
+                            matchedRoads: matches
+                        });
+
+                        matches.forEach(r => {
+                            if (s.isSaturday) {
+                                if (!r.saturdayShifts.some(x => x.id === s.id)) {
+                                    r.saturdayShifts.push({ id: s.id, name: s.name });
+                                }
+                            } else {
+                                if (!r.weekdayShifts.some(x => x.id === s.id)) {
+                                    r.weekdayShifts.push({ id: s.id, name: s.name });
+                                }
+                            }
+                            if (info.satFree) r.satFree = true;
+                            if (info.note && !r.derivedNotes.includes(info.note)) {
+                                r.derivedNotes.push(info.note);
+                            }
+                        });
+                    });
+                });
+            });
+        }
+
+
+const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(k,d){try{return JSON.parse(localStorage.getItem('fieldops3_'+k))??d}catch{return d}}function save(k,v){try{localStorage.setItem('fieldops3_'+k,JSON.stringify(v))}catch{toast('本機儲存失敗，請備份資料')}}
+const base=()=>({roads:parseZonesRawText(BUILTIN_ZONES_RAW).map((r,i)=>({...r,id:'r'+i})),shifts:parseShiftsRawText(BUILTIN_SHIFTS_RAW).map((s,i)=>({...s,id:'s'+i}))});let state=load('db',base());rebuildRelationships();let fav=load('fav',[]), duty=load('duty',{}), history=load('history',[]), page='home', mode='roads', limit=40;const today=()=>new Date().toLocaleDateString('sv-SE');let q='',zone='',vehicle='';const tabs=[['home','⌂','首頁'],['search','⌕','查詢'],['duty','☷','勤務'],['fav','☆','收藏'],['settings','⚙','管理']];
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',2200)}function go(p){page=p;render();window.scrollTo(0,0)}function title(a,b){return `<div class="eyebrow">FIELDOPS / ${a}</div><h1>${b}</h1>`}function btn(t,act,cl=''){return `<button class="${cl}" onclick="${act}">${t}</button>`}function toggle(id){fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('fav',fav);if(page==='search')results();else render()}function copyCode(code){if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>toast('已複製 '+code)).catch(()=>prompt('複製代號',code));else prompt('複製代號',code)}function road(r){return `<article class="card"><div class="row between"><span class="tag">${esc(r.zoneName)} · ${esc(getVehicleLabel(r.vehicle))}</span>${btn(fav.includes(r.id)?'★':'☆',`toggle('${r.id}')`)}</div><h3>${esc(r.name)}</h3><div class="row between"><span class="code">${esc(r.code)}</span>${btn('複製代號',`copyRoad('${r.id}')`)}</div>${r.derivedNotes.length?`<div class="note">${esc(r.derivedNotes.join('；'))}</div>`:''}<div class="row">${[...r.weekdayShifts,...r.saturdayShifts].map(s=>btn(esc(s.name),`detail('${s.id}')`)).join('')}</div></article>`}function copyRoad(id){let r=state.roads.find(x=>x.id===id);if(r)copyCode(r.code)}function shift(s){return `<article class="card"><div class="row between"><span class="tag">${s.isSaturday?'週六':'平日'}</span>${btn(fav.includes(s.id)?'★':'☆',`toggle('${s.id}')`)}</div><h2>${esc(s.name)}</h2><p class="muted">${s.parsedItems.length} 個路線項目</p>${s.note?`<div class="note">${esc(s.note)}</div>`:''}<div class="row">${btn('查看路線',`detail('${s.id}')`)}${btn('設定勤務',`assign('${s.id}')`,'primary')}</div></article>`}function current(){return state.shifts.find(s=>s.id===duty[today()]?.id)}function assign(id){if(duty[today()]?.id!==id){if(duty[today()]&&!confirm('更換班別將清除今日原班別進度，確定？'))return;duty[today()]={id,done:[]};save('duty',duty)}$('modal').close();go('duty')}function route(s,check=false){return s.parsedItems.map((r,i)=>`<div class="route ${check&&duty[today()].done.includes(i)?'done':''}">${check?`<input aria-label="完成第${i+1}項" type="checkbox" ${duty[today()].done.includes(i)?'checked':''} onchange="mark(${i},this.checked)">`:`<span class="tag">${i+1}</span>`}<div style="flex:1"><strong>${esc(r.cleanName)}</strong>${r.note?`<div class="note">${esc(r.note)}</div>`:''}<div class="row">${r.matchedRoads.length?r.matchedRoads.map(x=>btn(esc(x.code),`copyRoad('${x.id}')`)).join(''):'<small>未配對代號，請人工確認</small>'}</div></div></div>`).join('')}function detail(id){let s=state.shifts.find(x=>x.id===id);$('modal').innerHTML=`<div class="row between"><h2>${esc(s.name)}</h2>${btn('關閉',"$('modal').close()")}</div><p>${esc(s.note)}</p>${btn('設為今日勤務',`assign('${id}')`,'primary')}${route(s)}`;$('modal').showModal()}function mark(i,v){let d=duty[today()].done;duty[today()].done=v?[...new Set([...d,i])]:d.filter(x=>x!==i);save('duty',duty);render()}
+function render(){ $('nav').innerHTML=tabs.map(([id,ic,n])=>`<button class="${page===id?'active':''}" onclick="go('${id}')"><span>${ic}</span> ${n}</button>`).join('');let s=current(),done=s?duty[today()].done.length:0,total=s?s.parsedItems.length:0;let v=$('view');if(page==='home'){v.innerHTML=title('OVERVIEW','勤務總覽')+`<p class="muted">${esc(new Date().toLocaleDateString('zh-TW',{dateStyle:'full'}))}</p><section class="hero"><small>今日勤務 / TODAY</small><h2 style="font-size:30px">${s?esc(s.name):'尚未指定班別'}</h2><p>${s?`${done} / ${total} 項已完成`:'選擇班別，建立今日勤務清單。'}</p>${s?`<progress value="${done}" max="${total||1}"></progress>`:''}${btn(s?'繼續勤務':'選擇班別',s?"go('duty')":"mode='shifts';go('search')",'primary')}</section><div class="grid"><div class="card"><small>路段資料</small><div class="number">${state.roads.length}</div>${btn('查詢路段',"mode='roads';go('search')")}</div><div class="card"><small>班別路線</small><div class="number">${state.shifts.length}</div>${btn('瀏覽班別',"mode='shifts';go('search')")}</div><div class="card"><small>個人收藏</small><div class="number">${fav.length}</div>${btn('開啟收藏',"go('fav')")}</div></div><h2 style="margin-top:24px">最近查詢</h2><div class="row">${history.map((h,i)=>btn(esc(h),`recent(${i})`)).join('')||'<small>尚無查詢紀錄</small>'}</div>`}else if(page==='search'){v.innerHTML=title('DISCOVER','智慧查詢')+`<div class="row">${btn('路段',"mode='roads';limit=40;render()",mode==='roads'?'active':'')}${btn('班別',"mode='shifts';limit=40;render()",mode==='shifts'?'active':'')}</div><div class="filters"><input id="query" aria-label="搜尋" placeholder="輸入路名、代號、班別或備註" value="${esc(q)}" oninput="q=this.value;limit=40;results()" onchange="remember()"><select aria-label="區域或日別" onchange="zone=this.value;results()"><option value="">${mode==='roads'?'全部區域':'全部日別'}</option>${(mode==='roads'?state.zones.map(z=>[z.code,z.name]):[['weekday','平日'],['sat','週六']]).map(([a,b])=>`<option value="${esc(a)}" ${zone===a?'selected':''}>${esc(b)}</option>`).join('')}</select><select aria-label="車種" ${mode==='shifts'?'disabled':''} onchange="vehicle=this.value;results()">${[['','全部車種'],['car','汽車'],['moto','機車'],['large','大車'],['both','汽機車共用']].map(([a,b])=>`<option value="${a}" ${vehicle===a?'selected':''}>${b}</option>`).join('')}</select></div><div id="results"></div>`;results()}else if(page==='duty'){v.innerHTML=title('MY ROUTE','我的勤務')+(s?`<div class="card"><div class="row between"><h2>${esc(s.name)}</h2>${btn('更換班別',"mode='shifts';go('search')")}</div><p>${done} / ${total} 項完成</p><progress value="${done}" max="${total||1}"></progress>${s.note?`<div class="note">${esc(s.note)}</div>`:''}${route(s,true)}</div>`:`<div class="card">尚未指定今日班別。 ${btn('選擇班別',"mode='shifts';go('search')",'primary')}</div>`)}else if(page==='fav'){v.innerHTML=title('SAVED','個人收藏')+`<div class="grid">${state.roads.filter(r=>fav.includes(r.id)).map(road).join('')}${state.shifts.filter(s=>fav.includes(s.id)).map(shift).join('')}</div>${fav.length?'':'<p class="muted">在查詢結果點選星號，即可加入收藏。</p>'}`}else{v.innerHTML=title('CONTROL','系統管理')+`<div class="grid"><div class="card"><h2>外觀設定</h2>${btn('切換日夜模式','theme()')}</div><div class="card"><h2>資料備份</h2><p>匯出或還原本機資料與勤務紀錄。</p>${btn('下載 JSON 備份','backup()')}<label>匯入備份<input type="file" accept=".json" onchange="restore(this)"></label></div><div class="card"><h2>資料維護</h2>${btn('新增路段',"edit('roads')")}${btn('新增班別',"edit('shifts')")}<label>選擇資料<select id="editpick"><option value="">選擇路段或班別</option>${[...state.roads,...state.shifts].map(x=>`<option value="${x.id}">${esc(x.code||'')} ${esc(x.name)}</option>`).join('')}</select></label>${btn('編輯選取資料','editSelected()')}</div></div>`}}
+function remember(){if(q.trim()){history=[q.trim(),...history.filter(x=>x!==q.trim())].slice(0,8);save('history',history)}}function recent(i){q=history[i];zone='';vehicle='';go('search')}function results(){let n=normalizeText(q);let a=mode==='roads'?state.roads.filter(r=>(!zone||!state.zones.some(z=>z.code===zone)||r.zoneCode===zone)&&(!vehicle||r.vehicle===vehicle||(r.vehicle==='both'&&['car','moto'].includes(vehicle)))&&normalizeText([r.name,r.code,r.zoneCode,r.zoneName,...r.derivedNotes,...r.weekdayShifts.map(s=>s.name),...r.saturdayShifts.map(s=>s.name)].join(' ')).includes(n)):state.shifts.filter(s=>(!['weekday','sat'].includes(zone)||s.isSaturday===(zone==='sat'))&&normalizeText(s.name+s.note+s.routeContent).includes(n));$('results').innerHTML=`<p class="muted">找到 ${a.length} 筆資料</p><div class="grid">${a.slice(0,limit).map(mode==='roads'?road:shift).join('')}</div>${a.length>limit?btn('顯示更多','limit+=40;results()'):''}${a.length?'':'<div class="card">沒有符合條件的資料</div>'}`}
+function theme(){document.body.classList.toggle('dark');save('dark',document.body.classList.contains('dark'))}function plain(){return {roads:state.roads.map(({id,zoneCode,zoneName,code,name,vehicle,note})=>({id,zoneCode,zoneName,code,name,vehicle,note})),shifts:state.shifts.map(({id,name,isSaturday,note,routeContent})=>({id,name,isSaturday,note,routeContent}))}}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({db:plain(),fav,duty,history},null,2)],{type:'application/json'}));a.download='fieldops-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function restore(input){try{let x=JSON.parse(await input.files[0].text());if(!Array.isArray(x.db?.roads)||!Array.isArray(x.db?.shifts)||![...x.db.roads,...x.db.shifts].every(r=>typeof r.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(r.id)&&typeof r.name==='string')||x.db.roads.some(r=>typeof r.code!=='string'||typeof r.zoneCode!=='string'||typeof r.zoneName!=='string')||x.db.shifts.some(s=>typeof s.routeContent!=='string'))throw Error();if(!confirm('覆蓋目前本機資料？'))return;state=x.db;rebuildRelationships();fav=Array.isArray(x.fav)?x.fav:[];duty=x.duty||{};history=Array.isArray(x.history)?x.history:[];save('db',plain());save('fav',fav);save('duty',duty);save('history',history);render();toast('已還原備份')}catch{toast('備份格式錯誤')}}function editSelected(){let id=$('editpick').value;if(id)edit(state.roads.some(r=>r.id===id)?'roads':'shifts',id)}function edit(type,id){let r=state[type].find(x=>x.id===id)||{};let fields=type==='roads'?['zoneCode','zoneName','code','name','vehicle','note']:['name','isSaturday','note','routeContent'];let labels={zoneCode:'區域代號',zoneName:'區域名稱',code:'路段代號',name:'名稱',vehicle:'車種（car/moto/large/both）',note:'備註',isSaturday:'週六（true/false）',routeContent:'路線（+ 分隔）'};$('modal').innerHTML=`<h2>資料維護</h2><form id="editor">${fields.map(f=>`<label>${labels[f]}<textarea name="${f}" rows="${f==='routeContent'?4:1}">${esc(r[f]??(f==='vehicle'?'car':f==='isSaturday'?'false':''))}</textarea></label>`).join('')}<button class="primary" type="submit">儲存</button> <button type="button" onclick="$('modal').close()">取消</button></form>`;$('editor').onsubmit=e=>{e.preventDefault();let x=Object.fromEntries(new FormData(e.target));if(!x.name.trim()||(type==='roads'&&(!x.code.trim()||!x.zoneCode.trim()||!x.zoneName.trim()))||(type==='shifts'&&!x.routeContent.trim()))return toast('請填寫必要欄位');if(type==='shifts')x.isSaturday=x.isSaturday==='true';else x.vehicle=detectVehicle(x.name,['car','moto','large','both'].includes(x.vehicle)?x.vehicle:'auto');x.id=id||'n'+Date.now();if(id)Object.assign(r,x);else state[type].push(x);if(type==='shifts'&&id){for(let d of Object.values(duty))if(d.id===id)d.done=[];save('duty',duty)}rebuildRelationships();save('db',plain());$('modal').close();render();toast('已儲存')};$('modal').showModal()}
+if(load('dark',false))document.body.classList.add('dark');render();</script></body></html>
